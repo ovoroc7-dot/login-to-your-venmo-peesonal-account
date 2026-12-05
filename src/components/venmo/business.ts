@@ -22,6 +22,21 @@ export type BusinessProfile = {
 /** A business profile has its own balance, requests and history, separate from the personal account. */
 export type Business = { profile: BusinessProfile; ledger: Ledger };
 
+/** Editing a business never replaces its ledger or changes the personal account. */
+export function saveBusinessProfile(wallet: Wallet, profile: BusinessProfile): Wallet {
+  return { ...wallet, business: { profile, ledger: wallet.business?.ledger ?? {
+    balance: 0, transactions: [], requests: [], defaultPrivacy: "Public",
+  } } };
+}
+
+/** Local charge previews wait for an actual payment integration; they never auto-credit money. */
+export function createBusinessCharge(wallet: Wallet, request: Omit<PendingRequest, "direction" | "respondAt">): Wallet {
+  if (!wallet.business || !Number.isInteger(request.cents) || request.cents <= 0 || !request.counterparty.trim()) return wallet;
+  return { ...wallet, business: { ...wallet.business, ledger: { ...wallet.business.ledger,
+    requests: [{ ...request, counterparty: request.counterparty.trim(), direction: "outgoing" }, ...wallet.business.ledger.requests],
+  } } };
+}
+
 export const ABOUT_MAX = 155;
 export const DEFAULT_TIPS = [15, 20, 25];
 export const GALLERY_MAX = 6;

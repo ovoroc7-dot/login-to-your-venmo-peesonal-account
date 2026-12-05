@@ -39,3 +39,5 @@ use the editor.
 - Large-payment Pending status is set inside `applyTransaction` (threshold constant in `wallet.ts`), so every send path — Pay screen and paying requests — flags it the same way.
 - Transaction receipts open from the Activity list and render from `Home.tsx` like other bar-covering sheets.
 - The app shell fills the whole phone (fixed, safe-area aware): screens sit between the status bar and gesture bar, and `useEdgeColors` paints those two strips plus the theme-color with the colors sampled at the screen's top and bottom, so every screen reaches the device edges without per-screen padding.
+- Business profiles share the account wallet row but have a separate ledger; Home owns profile switching and business screens so edits and navigation preserve personal data.
+- Business charge and customer payment actions are previews, without automatic settlement or external messages, until an actual payment integration exists.

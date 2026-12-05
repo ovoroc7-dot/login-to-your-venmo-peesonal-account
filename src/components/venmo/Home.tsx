@@ -22,6 +22,12 @@ import { TransactionReceipt } from "./Receipt";
 import { PrivacySettings } from "./PrivacySettings";
 import { ProfilePhotoSheet } from "./ProfilePhotoSheet";
 import { loadProfilePhoto } from "./profilePhoto";
+import { Button } from "@/components/ui/button";
+import { BusinessSetup } from "./BusinessSetup";
+import { BusinessHome } from "./BusinessHome";
+import { BusinessPublicProfile, BusinessSettings, TippingScreen } from "./BusinessViews";
+import { useAccountInfo } from "./businessMedia";
+import { createBusinessCharge, saveBusinessProfile } from "./business";
 import {
   completeOutgoingRequest,
   createRequest,
@@ -37,7 +43,7 @@ import {
   type Transaction,
 } from "./wallet";
 
-type Screen = "tabs" | "settings" | "payment" | "pay" | "privacy";
+type Screen = "tabs" | "settings" | "payment" | "pay" | "privacy" | "businessSetup" | "businessPreview" | "businessSettings" | "tipping";
 
 export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => void }) {
   const [prompt, setPrompt] = useState(true);
@@ -54,6 +60,21 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
   const balance = wallet.balance;
   const [notice, setNotice] = useState<{ title: string; detail: string } | null>(null);
   const [photoSheet, setPhotoSheet] = useState(false);
+  const [profileMode, setProfileMode] = useState<"personal" | "business">("personal");
+  const [switcher, setSwitcher] = useState(false);
+  const account = useAccountInfo();
+  const business = wallet.business;
+  const settingsScreen = profileMode === "business" ? "businessSettings" : "settings";
+  const profileSwitcher = switcher && (
+    <div className="absolute inset-0 z-50 flex flex-col justify-end bg-scrim">
+      <Button variant="ghost" aria-label="Close profile switcher" onClick={() => setSwitcher(false)} className="min-h-0 flex-1 rounded-none" />
+      <div role="dialog" aria-modal="true" aria-label="Switch profile" className="rounded-t-2xl bg-card px-4 pb-6 pt-5">
+        <h2 className="mb-4 text-lg font-semibold">Your profiles</h2>
+        <Button variant="ghost" onClick={() => { setProfileMode("personal"); setSwitcher(false); setTab("Me"); }} className="h-14 w-full justify-start text-base">Personal</Button>
+        <Button variant="ghost" onClick={() => { setSwitcher(false); if (business) setProfileMode("business"); else setScreen("businessSetup"); }} className="h-14 w-full justify-start text-base text-brand">{business ? business.profile.name : "Create a business profile"}</Button>
+      </div>
+    </div>
+  );
 
   useEffect(() => {
     void loadProfilePhoto(userId);
@@ -107,6 +128,26 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
       </div>
     );
   }
+  if (screen === "businessSetup") {
+    return <BusinessSetup userId={userId} personalName={account.name} personalUsername={account.username} existing={business?.profile}
+      onClose={() => setScreen("tabs")} onSaved={(profile) => {
+        update((w) => saveBusinessProfile(w, profile)); setProfileMode("business"); setScreen("tabs");
+      }} />;
+  }
+  if (business && screen === "businessPreview") {
+    return <BusinessPublicProfile profile={business.profile} email={account.email} phone={account.phone}
+      onBack={() => setScreen("tabs")} onSettings={() => setScreen("businessSettings")} onEdit={() => setScreen("businessSetup")} />;
+  }
+  if (business && screen === "businessSettings") {
+    return <BusinessSettings tipsOn={business.profile.tipsOn} onBack={() => setScreen("tabs")}
+      onEdit={() => setScreen("businessSetup")} onPaymentMethods={() => setScreen("payment")}
+      onPrivacy={() => setScreen("privacy")} onTipping={() => setScreen("tipping")} />;
+  }
+  if (business && screen === "tipping") {
+    return <TippingScreen tipsOn={business.profile.tipsOn} tips={business.profile.tips} onBack={() => setScreen("businessSettings")}
+      onToggle={(tipsOn) => update((w) => w.business ? saveBusinessProfile(w, { ...w.business.profile, tipsOn }) : w)}
+      onSave={(tips) => { update((w) => w.business ? saveBusinessProfile(w, { ...w.business.profile, tips }) : w); setScreen("businessSettings"); }} />;
+  }
   if (screen === "settings") {
     return (
       <SettingsScreen
@@ -120,15 +161,15 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
   if (screen === "privacy") {
     return (
       <PrivacySettings
-        defaultPrivacy={wallet.defaultPrivacy}
-        onDefault={(p) => update((w) => ({ ...w, defaultPrivacy: p }))}
-        onPast={(p) => update((w) => setAllPastPrivacy(w, p))}
-        onBack={() => setScreen("settings")}
+        defaultPrivacy={profileMode === "business" && business ? business.ledger.defaultPrivacy : wallet.defaultPrivacy}
+        onDefault={(p) => update((w) => profileMode === "business" && w.business ? { ...w, business: { ...w.business, ledger: { ...w.business.ledger, defaultPrivacy: p } } } : { ...w, defaultPrivacy: p }))}
+        onPast={(p) => update((w) => profileMode === "business" && w.business ? { ...w, business: { ...w.business, ledger: setAllPastPrivacy(w.business.ledger, p) } } : setAllPastPrivacy(w, p))}
+        onBack={() => setScreen(settingsScreen)}
       />
     );
   }
   if (screen === "payment") {
-    return <PaymentMethods onBack={() => setScreen("settings")} />;
+    return <PaymentMethods onBack={() => setScreen(settingsScreen)} />;
   }
   if (screen === "pay") {
     return (
@@ -176,6 +217,17 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
     );
   }
 
+  if (profileMode === "business" && business) {
+    return <div className="relative h-full">
+      <BusinessHome business={business} onSwitch={() => setSwitcher(true)} onSettings={() => setScreen("businessSettings")}
+        onPreview={() => setScreen("businessPreview")} onEdit={() => setScreen("businessSetup")} onReceipt={setReceipt}
+        onCharge={(name, cents, note) => update((w) => createBusinessCharge(w, { id: newTxId(), counterparty: name, cents, note, privacy: w.business?.ledger.defaultPrivacy ?? "Public", at: new Date().toISOString() }))}
+        onCancel={(request) => update((w) => w.business ? { ...w, business: { ...w.business, ledger: removeRequest(w.business.ledger, request.id) } } : w)} />
+      {profileSwitcher}
+      {receipt && <TransactionReceipt tx={receipt} onClose={() => setReceipt(null)} />}
+    </div>;
+  }
+
   return (
     <div className="relative flex h-full w-full flex-col bg-screen animate-fade-soft">
       <div className="min-h-0 flex-1">
@@ -203,6 +255,7 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
             onPayRequest={setPaying}
             onOpenTransaction={setReceipt}
             onEditPhoto={() => setPhotoSheet(true)}
+            onSwitchProfile={() => setSwitcher(true)}
           />
         )}
         {tab === "Cards" && <CardsScreen />}
@@ -298,6 +351,7 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
         />
       )}
       {sent && <SentOverlay name={sent.name} pending={sent.pending} onDone={() => setSent(null)} />}
+      {profileSwitcher}
       {receipt && <TransactionReceipt tx={receipt} onClose={() => setReceipt(null)} />}
       {photoSheet && (
         <ProfilePhotoSheet

@@ -23,7 +23,7 @@ export function useWallet(userId: string) {
     const fresh = parseWallet(null);
     const { error: insertError } = await supabase
       .from("wallets")
-      .insert({ user_id: userId, data: fresh as unknown as Json });
+      .insert({ user_id: userId, data: fresh as unknown as NonNullable<Json> });
     if (insertError) {
       // Another device may have created it at the same moment: read theirs.
       const again = await supabase.from("wallets").select("data").eq("user_id", userId).maybeSingle();
@@ -85,7 +85,7 @@ export function useWallet(userId: string) {
       for (let attempt = 0; attempt < 5; attempt++) {
         const { error } = await supabase
           .from("wallets")
-          .upsert({ user_id: userId, data: latest.current as unknown as Json });
+          .upsert({ user_id: userId, data: latest.current as unknown as NonNullable<Json> });
         if (!error) break;
         await new Promise((r) => setTimeout(r, 1500));
       }

@@ -6,6 +6,7 @@ import barbara from "@/assets/avatar-barbara.jpg";
 import { AppleGlyph, BofaFlag } from "./logos";
 import { Transactions } from "./Transactions";
 import { MyPhoto } from "./profilePhoto";
+import { Button } from "@/components/ui/button";
 import type { PendingRequest, Transaction } from "./wallet";
 
 const cards = [
@@ -30,6 +31,7 @@ export function MeScreen({
   onPayRequest,
   onOpenTransaction,
   onEditPhoto,
+  onSwitchProfile,
 }: {
   balance?: number;
   transactions?: Transaction[];
@@ -45,6 +47,7 @@ export function MeScreen({
   onPayRequest?: (r: PendingRequest) => void;
   onOpenTransaction?: (tx: Transaction) => void;
   onEditPhoto?: () => void;
+  onSwitchProfile: () => void;
 }) {
   const setView = (v: MeView) => onView?.(v);
   const incoming = requests.filter((r) => r.direction === "incoming").length;
@@ -56,11 +59,11 @@ export function MeScreen({
       {/* blue curved header */}
       <div className="relative h-32 rounded-b-[50%_2.75rem] bg-brand px-4 pt-4">
         <div className="flex items-center justify-between">
-          <button className="flex h-8 items-center gap-1.5 rounded-full bg-card/90 pl-2.5 pr-2 text-sm font-medium text-brand">
+          <Button variant="ghost" onClick={onSwitchProfile} className="flex h-8 items-center gap-1.5 rounded-full bg-card/90 pl-2.5 pr-2 text-sm font-medium text-brand">
             <User className="h-4 w-4 fill-current" strokeWidth={2} />
             Personal
             <ChevronDown className="h-4 w-4 text-subtle" strokeWidth={2} />
-          </button>
+          </Button>
           <div className="flex items-center gap-3">
             <button
               aria-label={incoming > 0 ? `Notifications, ${incoming} new` : "Notifications"}

@@ -184,7 +184,7 @@ export function SignUp({
     const wallet = parseWallet(data ? JSON.stringify(data.data) : null);
     await supabase
       .from("wallets")
-      .upsert({ user_id: userId, data: { ...wallet, defaultPrivacy: privacy } as unknown as Json });
+      .upsert({ user_id: userId, data: { ...wallet, defaultPrivacy: privacy } as unknown as NonNullable<Json> });
     setLoading(false);
     go("welcome");
   };

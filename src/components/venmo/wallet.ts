@@ -182,7 +182,7 @@ export function setTransactionPrivacy(wallet: Wallet, id: string, privacy: Priva
 }
 
 /** Settings → Privacy → Past transactions: makes every past payment Friends or Private. */
-export function setAllPastPrivacy(wallet: Wallet, privacy: "Friends" | "Private"): Wallet {
+export function setAllPastPrivacy<W extends Ledger>(wallet: W, privacy: "Friends" | "Private"): W {
   return {
     ...wallet,
     transactions: wallet.transactions.map((t) => {
