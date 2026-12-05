@@ -162,7 +162,7 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
     return (
       <PrivacySettings
         defaultPrivacy={profileMode === "business" && business ? business.ledger.defaultPrivacy : wallet.defaultPrivacy}
-        onDefault={(p) => update((w) => profileMode === "business" && w.business ? { ...w, business: { ...w.business, ledger: { ...w.business.ledger, defaultPrivacy: p } } } : { ...w, defaultPrivacy: p }))}
+        onDefault={(p) => update((w) => profileMode === "business" && w.business ? { ...w, business: { ...w.business, ledger: { ...w.business.ledger, defaultPrivacy: p } } } : { ...w, defaultPrivacy: p })}
         onPast={(p) => update((w) => profileMode === "business" && w.business ? { ...w, business: { ...w.business, ledger: setAllPastPrivacy(w.business.ledger, p) } } : setAllPastPrivacy(w, p))}
         onBack={() => setScreen(settingsScreen)}
       />
