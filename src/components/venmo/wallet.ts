@@ -3,7 +3,8 @@
 import { DEFAULT_TIPS, type Business, type BusinessProfile } from "./business";
 
 /** "received" is money a friend paid you (for example when they pay your request). */
-export type TxKind = "add" | "transfer" | "payment" | "received";
+export type TxKind = "add" | "transfer" | "payment" | "received" | "profileTransfer";
+export type ProfileTransferDirection = "personalToBusiness" | "businessToPersonal";
 
 /** Who can see a payment or request, as in Venmo: everyone, friends of both people, or only the two people. */
 export type Privacy = "Public" | "Friends" | "Private";
@@ -28,6 +29,8 @@ export type Transaction = {
   privacy?: Privacy;
   /** True when a large payment is still on hold (see PENDING_FROM_CENTS). The money has already left the balance. */
   pending?: boolean;
+  /** Incoming or outgoing side of a simulated transfer between personal and business profiles. */
+  profileTransferDirection?: "in" | "out";
   /** ISO date string. */
   at: string;
 };
@@ -84,15 +87,16 @@ export function sendsAsPending(tx: Pick<Transaction, "kind" | "cents">): boolean
 }
 
 /** How much a transaction changes the Venmo balance, in cents. */
-export function balanceChange(tx: Pick<Transaction, "kind" | "cents" | "fromBalance" | "fee">): number {
+export function balanceChange(tx: Pick<Transaction, "kind" | "cents" | "fromBalance" | "fee" | "profileTransferDirection">): number {
   if (tx.kind === "add") return tx.cents;
   if (tx.kind === "received") return tx.cents - (tx.fee ?? 0);
   if (tx.kind === "transfer") return -tx.cents;
+  if (tx.kind === "profileTransfer") return tx.profileTransferDirection === "in" ? tx.cents : -tx.cents;
   return tx.fromBalance ? -tx.cents : 0;
 }
 
 /** True when the balance can pay this transaction (adds always can). */
-export function canApply(wallet: Ledger, tx: Pick<Transaction, "kind" | "cents" | "fromBalance" | "fee">): boolean {
+export function canApply(wallet: Ledger, tx: Pick<Transaction, "kind" | "cents" | "fromBalance" | "fee" | "profileTransferDirection">): boolean {
   if (!(tx.cents > 0)) return false;
   return wallet.balance + balanceChange(tx) >= 0;
 }
@@ -102,6 +106,44 @@ export function applyTransaction<W extends Ledger>(wallet: W, tx: Transaction): 
   if (!canApply(wallet, tx)) return wallet;
   const saved: Transaction = sendsAsPending(tx) ? { ...tx, pending: true } : tx;
   return { ...wallet, balance: wallet.balance + balanceChange(tx), transactions: [saved, ...wallet.transactions] };
+}
+
+/** Moves funds between profiles as paired ledger entries; this is simulated and never moves real money. */
+export function transferBetweenProfiles(
+  wallet: Wallet,
+  direction: ProfileTransferDirection,
+  cents: number,
+  transactionIds: { personal: string; business: string },
+  at: string,
+): Wallet {
+  const business = wallet.business;
+  if (!business || !Number.isInteger(cents) || cents <= 0) return wallet;
+
+  const personalIncoming = direction === "businessToPersonal";
+  const businessIncoming = !personalIncoming;
+  const personalTransaction: Transaction = {
+    id: transactionIds.personal,
+    kind: "profileTransfer",
+    profileTransferDirection: personalIncoming ? "in" : "out",
+    cents,
+    counterparty: business.profile.name,
+    note: `${personalIncoming ? "From" : "To"} ${business.profile.name}`,
+    at,
+  };
+  const businessTransaction: Transaction = {
+    id: transactionIds.business,
+    kind: "profileTransfer",
+    profileTransferDirection: businessIncoming ? "in" : "out",
+    cents,
+    counterparty: "Personal profile",
+    note: `${businessIncoming ? "From" : "To"} Personal profile`,
+    at,
+  };
+
+  const personalAfter = applyTransaction(wallet, personalTransaction);
+  const businessAfter = applyTransaction(business.ledger, businessTransaction);
+  if (personalAfter === wallet || businessAfter === business.ledger) return wallet;
+  return { ...personalAfter, business: { ...business, ledger: businessAfter } };
 }
 
 /** True when the Venmo balance covers the full payment. */
@@ -207,7 +249,8 @@ function isTx(v: unknown): v is Transaction {
   const t = v as Partial<Record<keyof Transaction, unknown>>;
   return (
     typeof t.id === "string" &&
-    (t.kind === "add" || t.kind === "transfer" || t.kind === "payment" || t.kind === "received") &&
+    (t.kind === "add" || t.kind === "transfer" || t.kind === "payment" || t.kind === "received" || t.kind === "profileTransfer") &&
+    (t.kind !== "profileTransfer" || t.profileTransferDirection === "in" || t.profileTransferDirection === "out") &&
     typeof t.cents === "number" &&
     Number.isInteger(t.cents) &&
     t.cents > 0 &&
