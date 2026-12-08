@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Bell, ChevronDown, Eye, List, QrCode, Settings, Store, User, X } from "lucide-react";
+import { ArrowLeftRight, Bell, ChevronDown, Eye, List, QrCode, Settings, Store, User, X } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { Button } from "@/components/ui/button";
 import { BusinessPhoto, useCover } from "./BusinessViews";
@@ -10,12 +10,13 @@ import type { PendingRequest, Transaction } from "./wallet";
 
 type BusinessTab = "Activity" | "Charge" | "Profile";
 
-export function BusinessHome({ business, onSwitch, onSettings, onPreview, onEdit, onCharge, onCancel, onReceipt }: {
+export function BusinessHome({ business, onSwitch, onSettings, onPreview, onEdit, onTransfer, onCharge, onCancel, onReceipt }: {
   business: Business;
   onSwitch: () => void;
   onSettings: () => void;
   onPreview: () => void;
   onEdit: () => void;
+  onTransfer: () => void;
   onCharge: (name: string, cents: number, note: string) => void;
   onCancel: (request: PendingRequest) => void;
   onReceipt: (transaction: Transaction) => void;
@@ -43,7 +44,7 @@ export function BusinessHome({ business, onSwitch, onSettings, onPreview, onEdit
       <div className="min-h-0 flex-1 overflow-y-auto pb-6">
         {tab === "Activity" && <>
           <div className="flex items-center gap-3 px-4 pt-5"><BusinessPhoto profile={profile} /><div className="min-w-0"><h1 className="break-words text-lg font-semibold">{profile.name}</h1><p className="break-all text-sm text-subtle">@{profile.username}</p></div></div>
-          <section className="border-b border-border px-4 py-6"><h2 className="text-sm text-subtle">Business balance</h2><p className="mt-1 text-4xl font-medium">${formatMoney(ledger.balance)}</p></section>
+          <section className="border-b border-border px-4 py-6"><h2 className="text-sm text-subtle">Business balance</h2><p className="mt-1 text-4xl font-medium">${formatMoney(ledger.balance)}</p><Button variant="outline" onClick={onTransfer} className="mt-4 h-10 w-full rounded-full"><ArrowLeftRight /> Transfer to Personal</Button></section>
           <h2 className="px-4 pt-5 text-lg font-semibold">Activity</h2>
           <Transactions transactions={ledger.transactions} requests={ledger.requests} onCancel={onCancel} onOpen={onReceipt}
             onRemind={() => setNotice("Reminder preview — no message was sent.")} />
