@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Check, X } from "lucide-react";
+import { ArrowLeftRight, Check, Landmark, Store, X } from "lucide-react";
 import { AddFunds } from "./AddFunds";
 import { formatCents, formatMoney } from "./amount";
 import illustration from "@/assets/notification-illustration.jpg";
@@ -21,6 +21,7 @@ import { PrivacySheet } from "./PrivacySheet";
 import { TransactionReceipt } from "./Receipt";
 import { PrivacySettings } from "./PrivacySettings";
 import { ProfilePhotoSheet } from "./ProfilePhotoSheet";
+import { ProfileTransferSheet } from "./ProfileTransferSheet";
 import { loadProfilePhoto } from "./profilePhoto";
 import { Button } from "@/components/ui/button";
 import { BusinessSetup } from "./BusinessSetup";
@@ -38,6 +39,8 @@ import {
   sendsAsPending,
   setAllPastPrivacy,
   setTransactionPrivacy,
+  transferBetweenProfiles,
+  type ProfileTransferDirection,
   type PendingRequest,
   type Privacy,
   type Transaction,
@@ -50,7 +53,7 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
   const [tab, setTab] = useState<Tab>("Home");
   const [screen, setScreen] = useState<Screen>("tabs");
   const [cryptoIntro, setCryptoIntro] = useState(true);
-  const [overlay, setOverlay] = useState<"addMoney" | "addFunds" | "transfer" | null>(null);
+  const [overlay, setOverlay] = useState<"addMoney" | "addFunds" | "transfer" | "transferOptions" | "profileTransfer" | null>(null);
   const [sent, setSent] = useState<{ name: string; pending: boolean } | null>(null);
   const [receipt, setReceipt] = useState<Transaction | null>(null);
   const { wallet, record, update, loaded } = useWallet(userId);
@@ -61,6 +64,7 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
   const [notice, setNotice] = useState<{ title: string; detail: string } | null>(null);
   const [photoSheet, setPhotoSheet] = useState(false);
   const [profileMode, setProfileMode] = useState<"personal" | "business">("personal");
+  const [profileTransferDirection, setProfileTransferDirection] = useState<ProfileTransferDirection>("personalToBusiness");
   const [switcher, setSwitcher] = useState(false);
   const account = useAccountInfo();
   const business = wallet.business;
@@ -112,6 +116,16 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
   const openOverlay = (o: "addMoney" | "transfer") => {
     setNotice(null);
     setOverlay(o);
+  };
+
+  const transferProfiles = (cents: number) => {
+    update((w) => transferBetweenProfiles(
+      w,
+      profileTransferDirection,
+      cents,
+      { personal: newTxId(), business: newTxId() },
+      new Date().toISOString(),
+    ));
   };
 
   const dismiss = (ask: boolean) => {
@@ -221,10 +235,19 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
     return <div className="relative h-full">
       <BusinessHome business={business} onSwitch={() => setSwitcher(true)} onSettings={() => setScreen("businessSettings")}
         onPreview={() => setScreen("businessPreview")} onEdit={() => setScreen("businessSetup")} onReceipt={setReceipt}
+        onTransfer={() => { setProfileTransferDirection("businessToPersonal"); setOverlay("profileTransfer"); }}
         onCharge={(name, cents, note) => update((w) => createBusinessCharge(w, { id: newTxId(), counterparty: name, cents, note, privacy: w.business?.ledger.defaultPrivacy ?? "Public", at: new Date().toISOString() }))}
         onCancel={(request) => update((w) => w.business ? { ...w, business: { ...w.business, ledger: removeRequest(w.business.ledger, request.id) } } : w)} />
       {profileSwitcher}
       {receipt && <TransactionReceipt tx={receipt} onClose={() => setReceipt(null)} />}
+      {overlay === "profileTransfer" && business && <ProfileTransferSheet
+        direction={profileTransferDirection}
+        businessName={business.profile.name}
+        personalBalance={balance}
+        businessBalance={business.ledger.balance}
+        onClose={() => setOverlay(null)}
+        onTransfer={transferProfiles}
+      />}
     </div>;
   }
 
@@ -235,7 +258,14 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
           <MeScreen
             onSettings={() => setScreen("settings")}
             onAddMoney={() => openOverlay("addMoney")}
-            onTransfer={() => openOverlay("transfer")}
+            onTransfer={() => {
+              if (business) {
+                setNotice(null);
+                setOverlay("transferOptions");
+              } else {
+                openOverlay("transfer");
+              }
+            }}
             balance={balance}
             transactions={wallet.transactions}
             requests={wallet.requests}
@@ -317,6 +347,38 @@ export function Home({ userId, onSignOut }: { userId: string; onSignOut?: () => 
           balance={balance}
           onClose={() => setOverlay(null)}
           onTransferred={(cents, info) => record({ kind: "transfer", cents, fee: info.fee, counterparty: info.bank })}
+        />
+      )}
+      {overlay === "transferOptions" && business && (
+        <div className="absolute inset-0 z-[60] flex flex-col justify-end bg-scrim animate-fade-soft">
+          <Button variant="ghost" aria-label="Close transfer options" onClick={() => setOverlay(null)} className="min-h-0 flex-1 rounded-none" />
+          <section role="dialog" aria-modal="true" aria-labelledby="transfer-options-title" className="rounded-t-xl bg-card px-4 pb-6 pt-5 animate-sheet-up">
+            <header className="mb-5 flex items-center justify-between">
+              <h2 id="transfer-options-title" className="text-lg font-semibold">Transfer money</h2>
+              <Button variant="ghost" size="icon" aria-label="Close transfer options" onClick={() => setOverlay(null)}><X /></Button>
+            </header>
+            <div className="space-y-3">
+              <Button variant="outline" onClick={() => setOverlay("transfer")} className="h-14 w-full justify-start gap-3 rounded-lg text-left">
+                <Landmark className="h-5 w-5 shrink-0" />
+                <span><span className="block font-semibold">To your bank</span><span className="block text-xs font-normal text-subtle">Transfer money out of your personal balance</span></span>
+              </Button>
+              <Button variant="outline" onClick={() => { setProfileTransferDirection("personalToBusiness"); setOverlay("profileTransfer"); }} className="h-14 w-full justify-start gap-3 rounded-lg text-left">
+                <ArrowLeftRight className="h-5 w-5 shrink-0" />
+                <span><span className="block font-semibold">To {business.profile.name}</span><span className="block text-xs font-normal text-subtle">Move money between your profiles</span></span>
+                <Store className="ml-auto h-4 w-4 shrink-0 text-subtle" />
+              </Button>
+            </div>
+          </section>
+        </div>
+      )}
+      {overlay === "profileTransfer" && business && (
+        <ProfileTransferSheet
+          direction={profileTransferDirection}
+          businessName={business.profile.name}
+          personalBalance={balance}
+          businessBalance={business.ledger.balance}
+          onClose={() => setOverlay(null)}
+          onTransfer={transferProfiles}
         />
       )}
       {paying && (

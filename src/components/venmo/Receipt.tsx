@@ -37,6 +37,8 @@ export function TransactionReceipt({ tx, onClose }: { tx: Transaction; onClose: 
     </>
   ) : tx.kind === "add" ? (
     "Added to Venmo balance"
+  ) : tx.kind === "profileTransfer" ? (
+    `Transfer ${tx.profileTransferDirection === "in" ? "from" : "to"} ${tx.counterparty}`
   ) : (
     "Transfer to bank"
   );
@@ -74,7 +76,7 @@ export function TransactionReceipt({ tx, onClose }: { tx: Transaction; onClose: 
             <Avatar person={personFor(tx.counterparty)} className="h-16 w-16" />
           ) : (
             <span className="flex h-16 w-16 items-center justify-center rounded-full bg-brand/10 text-brand">
-              {tx.kind === "add" ? (
+              {change > 0 ? (
                 <ArrowDownLeft className="h-7 w-7" strokeWidth={2.2} />
               ) : (
                 <ArrowUpRight className="h-7 w-7" strokeWidth={2.2} />
@@ -117,6 +119,7 @@ export function TransactionReceipt({ tx, onClose }: { tx: Transaction; onClose: 
           {tx.kind === "received" && <Line label="Added to">{method}</Line>}
           {tx.kind === "add" && <Line label="From">{method}</Line>}
           {tx.kind === "transfer" && <Line label="To">{tx.counterparty}</Line>}
+          {tx.kind === "profileTransfer" && <Line label={incoming ? "From" : "To"}>{tx.counterparty}</Line>}
           <Line label="Amount">${formatMoney(tx.cents)}</Line>
           {tx.fee ? <Line label="Instant transfer fee">${formatMoney(tx.fee)}</Line> : null}
           {tx.fee ? <Line label="Total">${formatMoney(tx.cents + tx.fee)}</Line> : null}

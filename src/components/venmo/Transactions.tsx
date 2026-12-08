@@ -35,6 +35,9 @@ function Row({ tx, onOpen }: { tx: Transaction; onOpen?: (() => void) | undefine
   } else if (tx.kind === "transfer") {
     title = "Transfer to bank";
     detail = `${tx.counterparty}${tx.fee ? ` · $${formatMoney(tx.fee)} fee` : ""}`;
+  } else if (tx.kind === "profileTransfer") {
+    title = `Transfer ${tx.profileTransferDirection === "in" ? "from" : "to"} ${tx.counterparty}`;
+    detail = tx.note || "Between your profiles";
   } else {
     const s = storyParts(tx);
     title = (
@@ -56,7 +59,7 @@ function Row({ tx, onOpen }: { tx: Transaction; onOpen?: (() => void) | undefine
         <Avatar person={person} className="h-10 w-10" />
       ) : (
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand/10 text-brand">
-          {tx.kind === "add" ? (
+          {change > 0 ? (
             <ArrowDownLeft className="h-5 w-5" strokeWidth={2.2} />
           ) : (
             <ArrowUpRight className="h-5 w-5" strokeWidth={2.2} />

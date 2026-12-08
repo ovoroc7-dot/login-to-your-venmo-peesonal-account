@@ -18,3 +18,4 @@
 - [x] Sign up: circle "Upload a profile photo" on the create-account screen; photo saved to the account
 - [x] Profile photo shows everywhere "me" appears and can be changed anytime (Venmo profile photo flow)
 - [x] Business profile interface: create from Me (name, photo, cover, username → highlights + category), preview with tips, settings, Personal ⇄ Business switching, Activity / Charge / Profile tabs, saved charge previews with Cancel/Remind previews, separate ledger and tested fee rules; persists after reopening. Real customer payments and reminders are not connected.
+- [ ] Finish two-way simulated personal/business transfers: connect both screens, show paired history entries, test and verify the flow.
